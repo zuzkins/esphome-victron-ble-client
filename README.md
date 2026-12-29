@@ -77,6 +77,10 @@ See the [register and history reference](docs/registers.md) for field names, uni
 | Missing readings | Check that the selected register exists on your device. Compare units and values with VictronConnect before using them in automations. |
 | Troubleshooting a packet | Follow [Capture and replay](docs/capture.md). Never post unreviewed logs or captures. |
 
+## Development
+
+[Run the offline suite](CONTRIBUTING.md) to test decoding, GATT events, timeouts, capture filtering and replay without an ESP32. CI also compiles a test configuration. This project distributes source code only.
+
 ## License
 
 [MIT](LICENSE) covers this project's source code. ESPHome and other dependencies retain their own licenses. This is an independent community project, unaffiliated with Victron Energy or ESPHome.

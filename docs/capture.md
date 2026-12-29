@@ -15,7 +15,7 @@ Capture is off by default. A custom configuration can set `victron_mppt_ble.log_
 
 ## Decode offline
 
-Build the replay tool with `mkdir -p build && c++ -std=c++17 tools/replay.cpp -o build/replay`. From the repository root, filter the log and replay it.
+Run [the host tests](../CONTRIBUTING.md) once to build `build/replay`. From the repository root, filter the log and replay it.
 
 ```sh
 python tools/capture.py session.log -o captures/session.vmp

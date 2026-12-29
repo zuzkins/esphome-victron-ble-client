@@ -1,0 +1,27 @@
+# Offline build configuration. Never flash this test configuration.
+substitutions:
+  mppt_mac: "02:00:00:00:00:15"
+  mppt_pin: "012345"
+
+esphome:
+  name: mppt-test
+  compile_process_limit: 4
+
+esp32:
+  board: esp32dev
+  framework:
+    type: esp-idf
+
+logger:
+  level: INFO
+
+external_components:
+  - source:
+      type: local
+      path: ../components
+    components: [victron_mppt_ble]
+
+packages:
+  solar: !include ../packages/smartsolar.yaml
+  archive: !include ../packages/archive.yaml
+  diagnostics: !include ../packages/diagnostics.yaml
