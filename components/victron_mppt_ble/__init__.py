@@ -43,6 +43,13 @@ LIVE = {
 # Keep all 32 bits of each mask when publishing to Home Assistant.
 MASKS = {"ble_capabilities": 0x0150, "remote_control_mask": 0x0202}
 
+# Calculated from two live registers.
+DERIVED = {
+    "pv_current": ("A", "current", 2),
+    "battery_power": POWER,
+    "load_power": POWER,
+}
+
 # Field offsets within the daily record, not BLE handles.
 DAY = {
     "yield": (1, ENERGY),
@@ -71,10 +78,33 @@ def entity(meta):
     return sensor.sensor_schema(**options)
 
 
-def history_rows(prefix):
-    prefix = cv.string_strict(prefix)
+def history_rows(value):
+    options = dict(value) if isinstance(value, dict) else {"prefix": value}
+    prefix = cv.string_strict(options.pop("prefix"))
     schema = text_sensor.text_sensor_schema(entity_category="diagnostic")
-    return [schema({"name": f"{prefix} D-{day:02d}"}) for day in range(31)]
+    return [schema({"name": f"{prefix} D-{day:02d}", **options}) for day in range(31)]
+
+
+def assign_device(config):
+    """Apply the top-level device_id to every entity that does not set its own."""
+    if not isinstance(config, dict) or not config.get("device_id"):
+        return config
+    device = {"device_id": config["device_id"]}
+
+    def assign(entries, keys):
+        return {
+            key: {**device, **value} if key in keys and isinstance(value, dict) else value
+            for key, value in entries.items()
+        }
+
+    config = assign(config, {*LIVE, *MASKS, *DERIVED})
+    if "history" in config:
+        days = config["history"]
+        days = days if isinstance(days, list) else [days]
+        config["history"] = [assign(day, DAY) if isinstance(day, dict) else day for day in days]
+    if isinstance(config.get("history_csv_prefix"), str):
+        config["history_csv_prefix"] = {"prefix": config["history_csv_prefix"], **device}
+    return config
 
 
 DAY_SCHEMA = cv.All(
@@ -88,15 +118,15 @@ DAY_SCHEMA = cv.All(
 )
 
 CONFIG_SCHEMA = cv.All(
+    assign_device,
     cv.Schema(
         {
             cv.GenerateID(): cv.declare_id(VictronMPPT),
+            cv.Optional("device_id"): cv.sub_device_id,
             cv.Optional("log_packets", default=False): cv.boolean,
             cv.Optional("history"): cv.All(cv.ensure_list(DAY_SCHEMA), cv.Length(min=1)),
             cv.Optional("history_csv_prefix"): history_rows,
-            cv.Optional("pv_current"): entity(("A", "current", 2)),
-            cv.Optional("battery_power"): entity(POWER),
-            cv.Optional("load_power"): entity(POWER),
+            **{cv.Optional(k): entity(meta) for k, meta in DERIVED.items()},
             **{cv.Optional(k): entity(meta) for k, (_, meta) in LIVE.items()},
             **{
                 cv.Optional(k): text_sensor.text_sensor_schema(entity_category="diagnostic")
@@ -110,9 +140,7 @@ CONFIG_SCHEMA = cv.All(
     cv.has_at_least_one_key(
         *LIVE,
         *MASKS,
-        "pv_current",
-        "battery_power",
-        "load_power",
+        *DERIVED,
         "history",
         "history_csv_prefix",
     ),

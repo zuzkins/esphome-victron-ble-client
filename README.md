@@ -46,6 +46,12 @@ packages:
 
 The package enables the BLE client at boot. Turn **Bluetooth** off in Home Assistant to release the connection for a phone. Turn it back on to reconnect. The switch reflects whether the client is enabled. Availability of individual readings depends on the device and firmware.
 
+### Separate device in Home Assistant
+
+The SmartSolar package creates a device named **SmartSolar MPPT** for all charger entities, connected via the ESPHome node. Entities from other components, such as a battery monitor, stay on the node. To use another name, add `mppt_device_name` to the substitutions in your node YAML.
+
+If you configure the component without the package, define a device under `esphome: devices:` and set `device_id` in the `victron_mppt_ble` block. It applies to every entity in the block. An entity with its own `device_id` keeps it.
+
 ### Local installation
 
 Copy [secrets.example.yaml](secrets.example.yaml) to `secrets.yaml` and replace every example value. Generate a unique API encryption key with the command below. Adjust the board and optional packages in [example.yaml](example.yaml), then run these commands from the repository root with ESPHome installed.

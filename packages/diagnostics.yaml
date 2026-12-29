@@ -17,6 +17,7 @@ victron_mppt_ble:
 switch:
   - platform: template
     name: Packet capture
+    device_id: mppt_device
     entity_category: diagnostic
     restore_mode: DISABLED
     lambda: return id(mppt).capturing();

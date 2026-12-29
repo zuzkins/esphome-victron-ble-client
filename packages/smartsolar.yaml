@@ -1,4 +1,14 @@
 # Supply mppt_mac and mppt_pin as substitutions in the node YAML.
+substitutions:
+  mppt_device_name: SmartSolar MPPT
+
+# Home Assistant shows the charger as its own device, connected via the node.
+esphome:
+  devices:
+    - id: mppt_device
+      name: ${mppt_device_name}
+      relation: via
+
 esp32_ble:
   io_capability: keyboard_only
 
@@ -20,10 +30,12 @@ switch:
     ble_client_id: mppt_client
     name: Bluetooth
     id: mppt_connection
+    device_id: mppt_device
 
 victron_mppt_ble:
   id: mppt
   ble_client_id: mppt_client
+  device_id: mppt_device
   pv_voltage:
     name: PV voltage
   pv_power:
