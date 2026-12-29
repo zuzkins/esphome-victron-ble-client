@@ -1,0 +1,109 @@
+# Supply mppt_mac and mppt_pin as substitutions in the node YAML.
+esp32_ble:
+  io_capability: keyboard_only
+
+esp32_ble_tracker:
+  scan_parameters:
+    active: false
+
+ble_client:
+  - id: mppt_client
+    mac_address: ${mppt_mac}
+    on_passkey_request:
+      then:
+        - ble_client.passkey_reply:
+            id: mppt_client
+            passkey: ${mppt_pin}
+
+switch:
+  - platform: ble_client
+    ble_client_id: mppt_client
+    name: Bluetooth
+    id: mppt_connection
+
+victron_mppt_ble:
+  id: mppt
+  ble_client_id: mppt_client
+  pv_voltage:
+    name: PV voltage
+  pv_power:
+    name: PV power
+  pv_current:
+    name: PV current
+  battery_voltage:
+    name: Battery voltage
+  battery_current:
+    name: Battery current
+  battery_power:
+    name: Battery power
+  load_voltage:
+    name: Load voltage
+  load_current:
+    name: Load current
+  load_power:
+    name: Load power
+  load_state:
+    name: Load state
+  charger_state:
+    name: Charging state code
+  charger_error:
+    name: Error code
+  off_reason:
+    name: Off reason mask
+  tracker_mode:
+    name: Tracking mode
+  yield_total:
+    name: Lifetime yield
+    state_class: total_increasing
+  yield_since_reset:
+    name: Yield since reset
+    state_class: total_increasing
+  charge_current_limit:
+    name: Charge current limit
+  absorption_voltage:
+    name: Absorption voltage
+  float_voltage:
+    name: Float voltage
+  history:
+    - days_ago: 0
+      yield:
+        name: Yield today
+      consumed:
+        name: Consumption today
+      pv_max_power:
+        name: Peak power today
+      pv_max_voltage:
+        name: Peak PV voltage today
+      battery_min:
+        name: Battery minimum today
+      battery_max:
+        name: Battery maximum today
+      battery_max_current:
+        name: Battery peak current today
+      bulk:
+        name: Bulk today
+      absorption:
+        name: Absorption today
+      float:
+        name: Float today
+      error_1:
+        name: Last error today
+      sequence:
+        name: Day number
+    - days_ago: 1
+      yield:
+        name: Yield yesterday
+      pv_max_power:
+        name: Peak power yesterday
+      pv_max_voltage:
+        name: Peak PV voltage yesterday
+      battery_min:
+        name: Battery minimum yesterday
+      battery_max:
+        name: Battery maximum yesterday
+      bulk:
+        name: Bulk yesterday
+      absorption:
+        name: Absorption yesterday
+      float:
+        name: Float yesterday

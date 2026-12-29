@@ -1,0 +1,3 @@
+# Use alongside smartsolar.yaml.
+victron_mppt_ble:
+  history_csv_prefix: History

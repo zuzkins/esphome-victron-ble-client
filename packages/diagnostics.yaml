@@ -1,0 +1,11 @@
+# Use alongside smartsolar.yaml. Raw packets may contain private information.
+switch:
+  - platform: template
+    name: Packet capture
+    entity_category: diagnostic
+    restore_mode: DISABLED
+    lambda: return id(mppt).capturing();
+    turn_on_action:
+      - lambda: id(mppt).set_log_packets(true);
+    turn_off_action:
+      - lambda: id(mppt).set_log_packets(false);

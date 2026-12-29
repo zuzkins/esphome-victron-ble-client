@@ -1,0 +1,57 @@
+# SmartSolar data reference
+
+The [configuration schema](../components/victron_mppt_ble/__init__.py) defines the optional sensor keys. Each key accepts an ESPHome sensor configuration. The client requests only the registers needed for the configured sensors.
+
+| Sensor key | Register | Unit or format |
+|---|---|---|
+| `pv_voltage` | EDBB | V |
+| `pv_power` | EDBC | W |
+| `battery_voltage` | ED8D | V |
+| `battery_current` | ED8F | A, signed |
+| `load_voltage` | EDA9 | V |
+| `load_current` | EDAD | A |
+| `load_state` | EDA8 | code |
+| `charger_state` | 0201 | code |
+| `charger_error` | EDDA | code |
+| `off_reason` | 0207 | bitmask, exposed as a floating-point sensor |
+| `tracker_mode` | EDB3 | code |
+| `yield_total` | EDDD | kWh |
+| `yield_since_reset` | EDDC | kWh |
+| `charge_current_limit` | EDF0 | A |
+| `absorption_voltage` | EDF7 | V |
+| `float_voltage` | EDF6 | V |
+
+Derived sensors are `pv_current` (A), `battery_power` (W) and `load_power` (W). Their input registers are requested automatically. Inputs expire after 30 seconds. A fresh PV power reading of 0 W gives 0 A even if PV voltage is zero, missing or stale. All other calculations require both inputs to be fresh.
+
+## Daily records
+
+`history` accepts entries with `days_ago` from 0 to 30. Registers range from `0x1050` to `0x106E`. Each entry can expose one or more numeric fields. For example, add this block to the node alongside the SmartSolar package.
+
+```yaml
+victron_mppt_ble:
+  history:
+    - days_ago: 7
+      yield:
+        name: Yield seven days ago
+      pv_max_power:
+        name: Peak power seven days ago
+```
+
+`history_csv_prefix` adds one diagnostic text sensor per day. Each row has 15 comma-separated values without a header. An empty field means that value was unavailable. The sequence number is a device counter, not a calendar date.
+
+| Position | Key | Unit |
+|---|---|---|
+| 1 | `sequence` | day counter |
+| 2, 3 | `yield`, `consumed` | kWh |
+| 4, 5 | `battery_max`, `battery_min` | V |
+| 6 | `pv_max_power` | W |
+| 7 | `battery_max_current` | A |
+| 8 | `pv_max_voltage` | V |
+| 9–11 | `bulk`, `absorption`, `float` | min |
+| 12–15 | `error_1` through `error_4` | codes |
+
+## Timing and recovery
+
+The client issues one write at a time. It refreshes the session every three seconds, polls current data and the two most recent days approximately every 20 seconds, and requests older days at startup and every 15 minutes. A configuration with only older days polls those days every 20 seconds to check the connection.
+
+Live data expires after 60 seconds, and older daily records expire after 30 minutes. Disconnecting invalidates all readings. A failed BLE operation, an operation pending for over 15 seconds or 60 seconds without a recognized record disables the client until it is re-enabled or the node restarts.
