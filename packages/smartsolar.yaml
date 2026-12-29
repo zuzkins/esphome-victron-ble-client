@@ -66,10 +66,8 @@ victron_mppt_ble:
     name: Tracking mode
   yield_total:
     name: Lifetime yield
-    state_class: total_increasing
   yield_since_reset:
     name: Yield since reset
-    state_class: total_increasing
   charge_current_limit:
     name: Charge current limit
   absorption_voltage:
@@ -80,8 +78,10 @@ victron_mppt_ble:
     - days_ago: 0
       yield:
         name: Yield today
+        state_class: total_increasing
       consumed:
         name: Consumption today
+        state_class: total_increasing
       pv_max_power:
         name: Peak power today
       pv_max_voltage:

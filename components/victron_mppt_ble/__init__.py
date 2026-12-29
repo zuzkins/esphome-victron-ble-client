@@ -10,34 +10,49 @@ MULTI_CONF = True
 ns = cg.esphome_ns.namespace("victron_mppt_ble")
 VictronMPPT = ns.class_("VictronMPPT", cg.Component, ble_client.BLEClientNode)
 
-VOLTAGE = ("V", "voltage", 2)
-CURRENT = ("A", "current", 1)
-POWER = ("W", "power", 2)
-ENERGY = ("kWh", "energy", 2)
-MINUTES = ("min", "duration", 0)
-CODE = (None, None, 0)
+
+def meta(decimals, unit=None, device_class=None, **options):
+    if unit:
+        options.update(unit_of_measurement=unit, device_class=device_class)
+    return {"accuracy_decimals": decimals, **options}
+
+
+# Live readings are recorded in Home Assistant's long-term statistics.
+LIVE_CLASS = {"state_class": "measurement"}
+DIAGNOSTIC = {"entity_category": "diagnostic"}
+VOLTAGE = meta(2, "V", "voltage")
+CURRENT = meta(1, "A", "current")
+POWER = meta(1, "W", "power")
+ENERGY = meta(2, "kWh", "energy")
+MINUTES = meta(0, "min", "duration")
+
+
+def code(icon, **options):
+    # Without a unit or state class, Home Assistant ignores the decimals and shows 3 as 3.0.
+    return meta(0, icon=icon, **{**LIVE_CLASS, **options})
+
 
 # BLE register IDs. Synthetic values are configured separately below.
 LIVE = {
-    "pv_voltage": (0xEDBB, VOLTAGE),
-    "pv_power": (0xEDBC, POWER),
-    "battery_voltage": (0xED8D, VOLTAGE),
-    "battery_current": (0xED8F, CURRENT),
-    "load_voltage": (0xEDA9, VOLTAGE),
-    "load_current": (0xEDAD, CURRENT),
-    "load_state": (0xEDA8, CODE),
-    "device_mode": (0x0200, CODE),
-    "charger_state": (0x0201, CODE),
-    "load_current_trend_raw": (0xEC89, CODE),
-    "pv_power_trend_raw": (0xEC8A, CODE),
-    "charger_error": (0xEDDA, CODE),
-    "off_reason": (0x0207, CODE),
-    "tracker_mode": (0xEDB3, CODE),
-    "yield_total": (0xEDDD, ENERGY),
-    "yield_since_reset": (0xEDDC, ENERGY),
-    "charge_current_limit": (0xEDF0, CURRENT),
-    "absorption_voltage": (0xEDF7, VOLTAGE),
-    "float_voltage": (0xEDF6, VOLTAGE),
+    "pv_voltage": (0xEDBB, VOLTAGE | LIVE_CLASS),
+    "pv_power": (0xEDBC, POWER | LIVE_CLASS | {"icon": "mdi:solar-power"}),
+    "battery_voltage": (0xED8D, VOLTAGE | LIVE_CLASS),
+    "battery_current": (0xED8F, CURRENT | LIVE_CLASS),
+    "load_voltage": (0xEDA9, VOLTAGE | LIVE_CLASS),
+    "load_current": (0xEDAD, CURRENT | LIVE_CLASS),
+    "load_state": (0xEDA8, code("mdi:power-socket")),
+    "device_mode": (0x0200, code("mdi:power-settings", **DIAGNOSTIC)),
+    "charger_state": (0x0201, code("mdi:battery-charging")),
+    "load_current_trend_raw": (0xEC89, code("mdi:chart-line", **DIAGNOSTIC)),
+    "pv_power_trend_raw": (0xEC8A, code("mdi:chart-line", **DIAGNOSTIC)),
+    "charger_error": (0xEDDA, code("mdi:alert-circle-outline")),
+    "off_reason": (0x0207, code("mdi:information-outline", **DIAGNOSTIC)),
+    "tracker_mode": (0xEDB3, code("mdi:chart-bell-curve")),
+    "yield_total": (0xEDDD, ENERGY | {"state_class": "total_increasing"}),
+    "yield_since_reset": (0xEDDC, ENERGY | {"state_class": "total_increasing"}),
+    "charge_current_limit": (0xEDF0, CURRENT | DIAGNOSTIC),
+    "absorption_voltage": (0xEDF7, VOLTAGE | DIAGNOSTIC),
+    "float_voltage": (0xEDF6, VOLTAGE | DIAGNOSTIC),
 }
 
 # Keep all 32 bits of each mask when publishing to Home Assistant.
@@ -45,9 +60,9 @@ MASKS = {"ble_capabilities": 0x0150, "remote_control_mask": 0x0202}
 
 # Calculated from two live registers.
 DERIVED = {
-    "pv_current": ("A", "current", 2),
-    "battery_power": POWER,
-    "load_power": POWER,
+    "pv_current": meta(2, "A", "current", **LIVE_CLASS),
+    "battery_power": POWER | LIVE_CLASS,
+    "load_power": POWER | LIVE_CLASS,
 }
 
 # Field offsets within the daily record, not BLE handles.
@@ -56,26 +71,18 @@ DAY = {
     "consumed": (5, ENERGY),
     "battery_max": (9, VOLTAGE),
     "battery_min": (11, VOLTAGE),
-    "error_1": (14, CODE),
-    "error_2": (15, CODE),
-    "error_3": (16, CODE),
-    "error_4": (17, CODE),
+    "error_1": (14, code("mdi:alert-circle-outline", **DIAGNOSTIC)),
+    "error_2": (15, code("mdi:alert-circle-outline", **DIAGNOSTIC)),
+    "error_3": (16, code("mdi:alert-circle-outline", **DIAGNOSTIC)),
+    "error_4": (17, code("mdi:alert-circle-outline", **DIAGNOSTIC)),
     "bulk": (18, MINUTES),
     "absorption": (20, MINUTES),
     "float": (22, MINUTES),
-    "pv_max_power": (24, ("W", "power", 0)),
+    "pv_max_power": (24, meta(0, "W", "power")),
     "battery_max_current": (28, CURRENT),
     "pv_max_voltage": (30, VOLTAGE),
-    "sequence": (32, CODE),
+    "sequence": (32, code("mdi:counter", state_class="total_increasing", **DIAGNOSTIC)),
 }
-
-
-def entity(meta):
-    unit, device, decimals = meta
-    options = {"accuracy_decimals": decimals}
-    if unit:
-        options.update(unit_of_measurement=unit, device_class=device)
-    return sensor.sensor_schema(**options)
 
 
 def history_rows(value):
@@ -111,7 +118,7 @@ DAY_SCHEMA = cv.All(
     cv.Schema(
         {
             cv.Required("days_ago"): cv.int_range(min=0, max=30),
-            **{cv.Optional(k): entity(meta) for k, (_, meta) in DAY.items()},
+            **{cv.Optional(k): sensor.sensor_schema(**options) for k, (_, options) in DAY.items()},
         }
     ),
     cv.has_at_least_one_key(*DAY),
@@ -126,8 +133,8 @@ CONFIG_SCHEMA = cv.All(
             cv.Optional("log_packets", default=False): cv.boolean,
             cv.Optional("history"): cv.All(cv.ensure_list(DAY_SCHEMA), cv.Length(min=1)),
             cv.Optional("history_csv_prefix"): history_rows,
-            **{cv.Optional(k): entity(meta) for k, meta in DERIVED.items()},
-            **{cv.Optional(k): entity(meta) for k, (_, meta) in LIVE.items()},
+            **{cv.Optional(k): sensor.sensor_schema(**options) for k, options in DERIVED.items()},
+            **{cv.Optional(k): sensor.sensor_schema(**options) for k, (_, options) in LIVE.items()},
             **{
                 cv.Optional(k): text_sensor.text_sensor_schema(entity_category="diagnostic")
                 for k in MASKS

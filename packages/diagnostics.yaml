@@ -2,17 +2,14 @@
 victron_mppt_ble:
   device_mode:
     name: Device mode
-    entity_category: diagnostic
   remote_control_mask:
     name: Remote control mask
   ble_capabilities:
     name: BLE capabilities
   load_current_trend_raw:
     name: Load current trend raw
-    entity_category: diagnostic
   pv_power_trend_raw:
     name: PV power trend raw
-    entity_category: diagnostic
 
 switch:
   - platform: template

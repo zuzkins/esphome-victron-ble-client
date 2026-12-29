@@ -21,6 +21,8 @@ The [configuration schema](../components/victron_mppt_ble/__init__.py) defines t
 | `absorption_voltage` | EDF7 | V |
 | `float_voltage` | EDF6 | V |
 
+Live readings have a `state_class`, so Home Assistant keeps long-term statistics for them. Codes and counters have one too, because Home Assistant otherwise ignores the number of decimals and shows `3` as `3.0`. Settings, masks and counters are in the diagnostic category. You can override any of these options per sensor.
+
 Derived sensors are `pv_current` (A), `battery_power` (W) and `load_power` (W). Their input registers are requested automatically. Inputs expire after 30 seconds. A fresh PV power reading of 0 W gives 0 A even if PV voltage is zero, missing or stale. All other calculations require both inputs to be fresh.
 
 ## Optional diagnostics
@@ -39,7 +41,7 @@ The charger can be enabled while `charger_state` is zero, for example after suns
 
 ## Daily records
 
-`history` accepts entries with `days_ago` from 0 to 30. Registers range from `0x1050` to `0x106E`. Each entry can expose one or more numeric fields. For example, add this block to the node alongside the SmartSolar package.
+`history` accepts entries with `days_ago` from 0 to 30. Registers range from `0x1050` to `0x106E`. Each entry can expose one or more numeric fields. For example, add this block to the node alongside the SmartSolar package. Set `state_class: total_increasing` for `yield` and `consumed` only when `days_ago` is 0, because older days change to another day's value at the start of each charger day.
 
 ```yaml
 victron_mppt_ble:
