@@ -254,20 +254,23 @@ void VictronMPPT::tick_() {
 void VictronMPPT::received_(uint16_t reg, const uint8_t *data, size_t size) {
   const uint32_t now = millis();
   const bool daily = reg >= 0x1050 && reg <= 0x106E;
+  // Unrequested notifications must not keep an otherwise stale session alive.
+  if (std::find(registers_.begin(), registers_.end(), reg) == registers_.end()) return;
+  char mask[11];
+  const bool is_mask = mask_text(mask, reg, data, size);
   const float value = measurement(reg, data, size);
-  if (!daily && !std::isfinite(value)) return;
-  if (daily && !valid_day(data, size)) return;
+  if (daily ? !valid_day(data, size) : !is_mask && !std::isfinite(value)) return;
   last_data_ = now;
-  if (daily) {
+  if (daily || is_mask) {
     for (auto &row : rows_) {
-      if (row.reg == reg) {
-        char csv[192];
-        if (day_csv(csv, data, size)) {
-          row.updated = now;
-          if (row.target->state != csv) row.target->publish_state(csv);
-        }
-      }
+      if (row.reg != reg) continue;
+      char csv[192];
+      if (daily && !day_csv(csv, data, size)) continue;
+      const char *text = daily ? csv : mask;
+      row.updated = now;
+      if (row.target->state != text) row.target->publish_state(text);
     }
+    if (is_mask) return;
   }
   for (auto &item : bindings_) {
     if (item.reg == reg) {

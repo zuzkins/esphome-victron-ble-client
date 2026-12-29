@@ -23,6 +23,20 @@ The [configuration schema](../components/victron_mppt_ble/__init__.py) defines t
 
 Derived sensors are `pv_current` (A), `battery_power` (W) and `load_power` (W). Their input registers are requested automatically. Inputs expire after 30 seconds. A fresh PV power reading of 0 W gives 0 A even if PV voltage is zero, missing or stale. All other calculations require both inputs to be fresh.
 
+## Optional diagnostics
+
+Include `packages/diagnostics.yaml` alongside the SmartSolar package for these five read-only entities.
+
+| Key | Register | Meaning |
+|---|---|---|
+| `device_mode` | 0200 | Charger switch setting. 1 means enabled, 0 or 4 means disabled. |
+| `remote_control_mask` | 0202 | 32-bit mask. Bit 1 indicates that remote on/off control is enabled. |
+| `ble_capabilities` | 0150 | 32-bit Bluetooth capability mask. Bit assignments can vary by device. |
+| `load_current_trend_raw` | EC89 | Unsigned 8-bit DC output current trend value |
+| `pv_power_trend_raw` | EC8A | Unsigned 16-bit DC input power trend value |
+
+The charger can be enabled while `charger_state` is zero, for example after sunset. The masks are hexadecimal text sensors to preserve all 32 bits. The two trend readings have no verified physical scale. Use `load_current` and `pv_power` for live values in amperes and watts. The raw trend registers do not provide a stored time series.
+
 ## Daily records
 
 `history` accepts entries with `days_ago` from 0 to 30. Registers range from `0x1050` to `0x106E`. Each entry can expose one or more numeric fields. For example, add this block to the node alongside the SmartSolar package.

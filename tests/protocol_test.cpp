@@ -59,6 +59,22 @@ static void live() {
   assert(std::isnan(measurement(0x1234, missing, 2)));
 }
 
+static void diagnostics() {
+  const uint8_t mask_bytes[] = {0x21, 0x01, 0, 0};
+  char text[11];
+  assert(mask_text(text, 0x0150, mask_bytes, 4));
+  assert(std::strcmp(text, "0x00000121") == 0);
+  assert(!mask_text(text, 0x0202, mask_bytes, 2));
+  assert(!mask_text(text, 0xEC5A, mask_bytes, 4));
+  const uint8_t zero[] = {0, 0};
+  near(measurement(0xEC89, zero, 1), 0);
+  near(measurement(0xEC8A, zero, 2), 0);
+  near(measurement(0x0200, zero, 1), 0);
+  assert(std::isnan(measurement(0xEC89, zero, 2)));
+  assert(std::isnan(measurement(0xEC8A, zero, 1)));
+  assert(std::isnan(measurement(0x0200, zero, 2)));
+}
+
 static void daily() {
   // Synthetic day with distinct numbers to catch misaligned fields.
   uint8_t sample[40] = {8, 3, 0x19, 0x10, 0x6E, 0x58, 34};
@@ -141,6 +157,7 @@ static void stream_boundaries() {
 
 int main() {
   live();
+  diagnostics();
   daily();
   stream_boundaries();
   const Packet packet = request(0xEDBB);

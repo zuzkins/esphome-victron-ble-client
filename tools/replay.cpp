@@ -49,6 +49,11 @@ static bool replay(std::istream &input) {
           return;
         }
       }
+      char mask[11];
+      if (mask_text(mask, reg, data, n)) {
+        std::puts(mask);
+        return;
+      }
       float value = measurement(reg, data, n);
       if (std::isfinite(value))
         std::printf("%.2f\n", double(value));

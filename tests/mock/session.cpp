@@ -11,6 +11,13 @@ int main() {
   solar.set_pv_current(&current);
   solar.add_sensor(0x106E, 24, &peak);
   solar.add_row(0x106E, &row);
+  sensor::Sensor mode, pv_trend, load_trend;
+  text_sensor::TextSensor remote, capabilities;
+  solar.add_sensor(0x0200, 0, &mode);
+  solar.add_sensor(0xEC89, 0, &load_trend);
+  solar.add_sensor(0xEC8A, 0, &pv_trend);
+  solar.add_row(0x0202, &remote);
+  solar.add_row(0x0150, &capabilities);
   solar.setup();
   assert(!solar.capturing());
   solar.set_log_packets(true);
@@ -66,6 +73,18 @@ int main() {
   assert(row.state.empty() && std::isnan(peak.state));
   assert(std::isnan(current.state) && std::isnan(power.state) && std::isnan(voltage.state));
   begin();
+  // Device mode is separate from charging state. Preserve both high and low mask bits.
+  uint8_t diagnostics[] = {
+      8, 3,    0x19, 0x02, 0x00, 0x41, 1,    8,    3,    0x19, 0x02, 0x02, 0x44, 2,
+      0, 0,    0,    8,    3,    0x19, 0x01, 0x50, 0x44, 0x21, 0x01, 0,    0x80, 8,
+      3, 0x19, 0xEC, 0x89, 0x41, 42,   8,    3,    0x19, 0xEC, 0x8A, 0x42, 0x23, 0x01,
+  };
+  p.notify = {77, 0, diagnostics, 22};
+  event(ESP_GATTC_NOTIFY_EVT);
+  assert(mode.state == 1 && remote.state == "0x00000002" && capabilities.state.empty());
+  p.notify = {66, 0, diagnostics + 22, sizeof(diagnostics) - 22};
+  event(ESP_GATTC_NOTIFY_EVT);
+  assert(capabilities.state == "0x80000121" && load_trend.state == 42 && pv_trend.state == 291);
   // Nighttime: power may arrive before the first voltage reading.
   uint8_t dark[] = {8, 3, 0x19, 0xED, 0xBC, 0x44, 0, 0, 0, 0};
   uint8_t zero_voltage[] = {8, 3, 0x19, 0xED, 0xBB, 0x42, 0, 0};
@@ -86,6 +105,8 @@ int main() {
   clock_ms += 30001;
   advance();
   assert(std::isnan(current.state) && solar.enabled);
+  assert(capabilities.state.empty() && remote.state.empty());
+  assert(std::isnan(mode.state) && std::isnan(load_trend.state) && std::isnan(pv_trend.state));
   for (int i = 0; i < 610; i++) advance();
   assert(!solar.enabled);
   clock_ms = UINT32_MAX - 2000;

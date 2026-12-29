@@ -26,7 +26,10 @@ LIVE = {
     "load_voltage": (0xEDA9, VOLTAGE),
     "load_current": (0xEDAD, CURRENT),
     "load_state": (0xEDA8, CODE),
+    "device_mode": (0x0200, CODE),
     "charger_state": (0x0201, CODE),
+    "load_current_trend_raw": (0xEC89, CODE),
+    "pv_power_trend_raw": (0xEC8A, CODE),
     "charger_error": (0xEDDA, CODE),
     "off_reason": (0x0207, CODE),
     "tracker_mode": (0xEDB3, CODE),
@@ -36,6 +39,9 @@ LIVE = {
     "absorption_voltage": (0xEDF7, VOLTAGE),
     "float_voltage": (0xEDF6, VOLTAGE),
 }
+
+# Keep all 32 bits of each mask when publishing to Home Assistant.
+MASKS = {"ble_capabilities": 0x0150, "remote_control_mask": 0x0202}
 
 # Field offsets within the daily record, not BLE handles.
 DAY = {
@@ -92,6 +98,10 @@ CONFIG_SCHEMA = cv.All(
             cv.Optional("battery_power"): entity(POWER),
             cv.Optional("load_power"): entity(POWER),
             **{cv.Optional(k): entity(meta) for k, (_, meta) in LIVE.items()},
+            **{
+                cv.Optional(k): text_sensor.text_sensor_schema(entity_category="diagnostic")
+                for k in MASKS
+            },
         }
     )
     .extend(cv.COMPONENT_SCHEMA)
@@ -99,6 +109,7 @@ CONFIG_SCHEMA = cv.All(
     cv.only_on_esp32,
     cv.has_at_least_one_key(
         *LIVE,
+        *MASKS,
         "pv_current",
         "battery_power",
         "load_power",
@@ -116,6 +127,10 @@ async def to_code(config):
         if key in config:
             target = await sensor.new_sensor(config[key])
             cg.add(var.add_sensor(reg, 0, target))
+    for key, reg in MASKS.items():
+        if key in config:
+            target = await text_sensor.new_text_sensor(config[key])
+            cg.add(var.add_row(reg, target))
     for day in config.get("history", []):
         for key, (offset, _) in DAY.items():
             if key in day:

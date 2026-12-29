@@ -8,7 +8,7 @@ Read live telemetry and daily history from a **Victron SmartSolar MPPT 75/15** o
 |---|---|
 | [SmartSolar](packages/smartsolar.yaml) | PV, battery and load readings, charger state, error codes, yield, selected settings, today's and yesterday's statistics |
 | [Archive](packages/archive.yaml) | 31 optional text sensors with daily summaries from D-00 through D-30 |
-| [Diagnostics](packages/diagnostics.yaml) | A two-minute packet capture switch for [offline replay](docs/capture.md) |
+| [Diagnostics](packages/diagnostics.yaml) | Charger mode, remote control and BLE masks, two raw trend values, and a two-minute capture switch for [offline replay](docs/capture.md) |
 
 ## Quick start
 

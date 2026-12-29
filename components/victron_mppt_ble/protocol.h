@@ -103,6 +103,12 @@ inline float measurement(uint16_t reg, const uint8_t *data, size_t size) {
       return size == 4 && raw != 0xFFFFFFFF ? raw * 0.01f : NAN;
     case 0x0207:
       return size == 4 ? float(raw) : NAN;
+    // The trend scales are unknown. Preserve the full unsigned values.
+    case 0xEC89:
+      return size == 1 ? float(raw) : NAN;
+    case 0xEC8A:
+      return size == 2 ? float(raw) : NAN;
+    case 0x0200:
     case 0x0201:
     case 0xEDB3:
     case 0xEDA8:
@@ -111,6 +117,11 @@ inline float measurement(uint16_t reg, const uint8_t *data, size_t size) {
     default:
       return NAN;
   }
+}
+
+inline bool mask_text(char (&text)[11], uint16_t reg, const uint8_t *data, size_t size) {
+  if ((reg != 0x0150 && reg != 0x0202) || size != 4) return false;
+  return std::snprintf(text, sizeof(text), "0x%08X", unsigned(little_endian(data, size))) == 10;
 }
 
 // The sequence field may be one or two bytes wide.
