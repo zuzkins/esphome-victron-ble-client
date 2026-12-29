@@ -30,3 +30,7 @@ build/
 .vscode/
 .idea/
 .DS_Store
+# Local copies of Victron documents. See docs/victron/README.md.
+/docs/victron/originals/
+/docs/victron/*.md
+!/docs/victron/README.md

@@ -69,3 +69,7 @@ victron_mppt_ble:
 The client issues one write at a time. It refreshes the session every three seconds, polls current data and the two most recent days approximately every 20 seconds, and requests older days at startup and every 15 minutes. A configuration with only older days polls those days every 20 seconds to check the connection.
 
 Live data expires after 60 seconds, and older daily records expire after 30 minutes. Disconnecting invalidates all readings. A failed BLE operation, an operation pending for over 15 seconds or 60 seconds without a recognized record disables the client until it is re-enabled or the node restarts.
+
+## Reference documents
+
+[Victron reference documents](victron/README.md) explains how to download the official register lists and protocol descriptions and convert them to searchable Markdown.
