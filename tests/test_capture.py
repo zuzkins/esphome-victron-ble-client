@@ -119,6 +119,36 @@ class CaptureTests(unittest.TestCase):
         )
         self.assertEqual([stamp for stamp, _, _ in rows[-4:]], ["2988 ms"] * 3 + ["2992 ms"])
 
+    def test_smartsolar_morning_low_power(self):
+        fixture = ROOT / "tests" / "fixtures" / "smartsolar_75_15" / "morning_low_power.vmp"
+        replay = execute([ROOT / "build" / ("replay" + SUFFIX), fixture])
+        # Three excerpts: a 2 W peak, a Bulk charging poll and a dip below 1 W.
+        # Keep fractional live power separate from the coarser trend register.
+        readings = {}
+        for line in replay.stdout.splitlines():
+            _, register, value = line.split("  ", 2)
+            readings.setdefault(register, []).append(value)
+        self.assertEqual(
+            readings,
+            {
+                "0xEDBC": ["2.00", "1.37", "1.49", "1.00", "1.40", "1.00", "0.60"],
+                "0xEC8A": ["2.00"] + ["1.00"] * 7,
+                "0xEDBB": ["30.82", "30.47", "29.45", "32.08", "35.16", "22.10", "22.12"],
+                "0xED8D": ["18.48", "18.48", "18.46"],
+                "0xED8F": ["0.00", "0.00", "0.10", "0.00", "0.00", "0.10", "0.00"],
+                "0xEDA9": ["18.52"] * 3,
+                "0xEC89": ["0.00"] * 2,
+                "0xEDAD": ["0.00"],
+                "0xEDA8": ["1.00"],
+                "0x0200": ["1.00"] * 2,
+                "0x0202": ["0x00000002"],
+                "0x0201": ["3.00"],
+                "0xEDDA": ["0.00"],
+                "0x0207": ["0.00"],
+                "0xEDB3": ["2.00"],
+            },
+        )
+
     def test_replay_boundaries_and_errors(self):
         exe = ROOT / "build" / ("replay" + SUFFIX)
         for boundary in ["RESET\n20", "1511"]:
