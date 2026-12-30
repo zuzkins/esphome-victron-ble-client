@@ -48,12 +48,22 @@ class VictronMPPT final : public Component, public ble_client::BLEClientNode {
   };
   Derived pv_{0xEDBB, 0xEDBC};
   Derived battery_{0xED8D, 0xED8F};
+  struct CurrentSample {
+    float amps{NAN};
+    uint32_t at{0};
+    bool updated{false};
+  };
+  CurrentSample fine_current_;
+  CurrentSample coarse_current_;
+  bool battery_voltage_updated_{false};
   Derived load_{0xEDA9, 0xEDAD};
 
   void add_register_(uint16_t reg);
   void discover_();
   void subscribe_();
   bool inputs_fresh_(const Derived &pair, uint32_t now) const;
+  void update_battery_(uint32_t now);
+  void publish_derived_(Derived &pair, uint32_t now);
   void tick_();
   void send_(Packet packet);
   void received_(uint16_t reg, const uint8_t *data, size_t size);

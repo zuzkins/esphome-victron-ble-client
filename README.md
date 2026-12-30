@@ -67,7 +67,7 @@ The example uses encrypted ESPHome API access and USB installation. Configure OT
 ## What the numbers mean
 
 - **PV current** is 0 A when the charger reports 0 W. At nonzero power, it is calculated as power divided by voltage and requires a positive PV voltage. Battery and load power are calculated from each output's own voltage and current.
-- **Battery current** is the charger's reading. Other loads and charging sources can change the net current at the battery.
+- **Battery current** prefers the milliamps register and falls back to the 0.1 A reading when needed. The same current drives **Battery power**. Both readings refer to the charger. Other loads and charging sources can change the net current at the battery.
 - **Charging state**, **tracker mode** and **error** are numeric codes. **Off reason** is a bitmask. Missing or expired measurements become unavailable.
 - **D-00** means the current charger day. **D-30** means thirty charger days earlier. These are rolling summaries. Home Assistant records the time each summary arrived.
 

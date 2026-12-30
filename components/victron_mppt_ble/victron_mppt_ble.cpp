@@ -46,6 +46,9 @@ void VictronMPPT::setup() {
       add_register_(pair->other_reg);
     }
   }
+  // Request both current registers even when only battery power is exposed.
+  if (std::find(registers_.begin(), registers_.end(), battery_.other_reg) != registers_.end())
+    add_register_(0xED8C);
   set_interval(100, [this]() { tick_(); });
 }
 
@@ -58,6 +61,9 @@ void VictronMPPT::reset_() {
   phase_ = Phase::IDLE;
   pending_ = 0;
   decoder_.reset();
+  fine_current_ = {};
+  coarse_current_ = {};
+  battery_voltage_updated_ = false;
   for (auto &item : bindings_) invalidate(item.target);
   for (auto &row : rows_) invalidate(row.target);
   for (auto *pair : {&pv_, &battery_, &load_}) {
@@ -211,10 +217,45 @@ bool VictronMPPT::inputs_fresh_(const Derived &pair, uint32_t now) const {
   return now - pair.voltage_at <= 30000 && std::isfinite(pair.voltage);
 }
 
+void VictronMPPT::publish_derived_(Derived &pair, uint32_t now) {
+  if (!inputs_fresh_(pair, now)) return invalidate(pair.target);
+  const float result = &pair == &pv_ ? pv_current(pair.other, pair.voltage) : pair.voltage * pair.other;
+  pair.target->publish_state(result);
+}
+
+void VictronMPPT::update_battery_(uint32_t now) {
+  // ED8F often precedes ED8C in the same notification. Select once per tick.
+  for (auto *sample : {&fine_current_, &coarse_current_}) {
+    if (std::isfinite(sample->amps) && now - sample->at > 30000) {
+      sample->amps = NAN;
+      sample->updated = true;
+    }
+  }
+  const bool fine = std::isfinite(fine_current_.amps);
+  const bool changed = fine_current_.updated || (!fine && coarse_current_.updated);
+  fine_current_.updated = coarse_current_.updated = false;
+  if (changed) {
+    const auto &selected = fine ? fine_current_ : coarse_current_;
+    battery_.other = selected.amps;
+    battery_.other_at = selected.at;
+    for (auto &item : bindings_) {
+      if (item.reg != battery_.other_reg) continue;
+      item.updated = selected.at;
+      if (std::isfinite(selected.amps))
+        item.target->publish_state(selected.amps);
+      else
+        invalidate(item.target);
+    }
+  }
+  if (battery_.target && (changed || battery_voltage_updated_)) publish_derived_(battery_, now);
+  battery_voltage_updated_ = false;
+}
+
 void VictronMPPT::tick_() {
   const uint32_t now = millis();
   if (log_packets_ && !capturing()) set_log_packets(false);
   if (phase_ == Phase::IDLE || !parent()->connected()) return;
+  if (phase_ == Phase::ACTIVE) update_battery_(now);
   if (phase_ != Phase::ACTIVE || pending_) {
     if (now - waiting_since_ > 15000) fail_("BLE operation timed out");
     return;
@@ -259,6 +300,13 @@ void VictronMPPT::received_(uint16_t reg, const uint8_t *data, size_t size) {
   char mask[11];
   const bool is_mask = mask_text(mask, reg, data, size);
   const float value = measurement(reg, data, size);
+  if (reg == 0xED8C || reg == battery_.other_reg) {
+    if (size != (reg == 0xED8C ? 4u : 2u)) return;
+    auto &sample = reg == 0xED8C ? fine_current_ : coarse_current_;
+    sample = {value, now, true};
+    if (std::isfinite(value)) last_data_ = now;
+    return;
+  }
   if (daily ? !valid_day(data, size) : !is_mask && !std::isfinite(value)) return;
   last_data_ = now;
   if (daily || is_mask) {
@@ -289,13 +337,10 @@ void VictronMPPT::received_(uint16_t reg, const uint8_t *data, size_t size) {
     } else {
       continue;
     }
-    if (inputs_fresh_(*pair, now)) {
-      const float result =
-          pair == &pv_ ? pv_current(pair->other, pair->voltage) : pair->voltage * pair->other;
-      pair->target->publish_state(result);
-    } else {
-      invalidate(pair->target);
-    }
+    if (pair == &battery_)
+      battery_voltage_updated_ = true;
+    else
+      publish_derived_(*pair, now);
   }
 }
 

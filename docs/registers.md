@@ -7,7 +7,7 @@ The [configuration schema](../components/victron_mppt_ble/__init__.py) defines t
 | `pv_voltage` | EDBB | V |
 | `pv_power` | EDBC | W |
 | `battery_voltage` | ED8D | V |
-| `battery_current` | ED8F | A, signed |
+| `battery_current` | ED8C, ED8F | A, signed, three decimal places |
 | `load_voltage` | EDA9 | V |
 | `load_current` | EDAD | A |
 | `load_state` | EDA8 | code |
@@ -20,6 +20,8 @@ The [configuration schema](../components/victron_mppt_ble/__init__.py) defines t
 | `charge_current_limit` | EDF0 | A |
 | `absorption_voltage` | EDF7 | V |
 | `float_voltage` | EDF6 | V |
+
+**Battery current and power** use the same current reading. ED8C is a signed 32-bit value in milliamps, converted to amps. While it is fresh, an ED8F update cannot overwrite it. If ED8C is missing, unavailable or more than 30 seconds old, the client uses the latest valid ED8F sample (0.1 A steps) up to 30 seconds old. If neither source is fresh, both sensors become unavailable. Power also requires fresh battery voltage. Disconnecting clears both samples. No YAML changes are needed.
 
 Live readings have a `state_class`, so Home Assistant keeps long-term statistics for them. Codes and counters have one too, because Home Assistant otherwise ignores the number of decimals and shows `3` as `3.0`. Settings, masks and counters are in the diagnostic category. You can override any of these options per sensor.
 

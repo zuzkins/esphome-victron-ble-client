@@ -56,7 +56,7 @@ static bool replay(std::istream &input) {
       }
       float value = measurement(reg, data, n);
       if (std::isfinite(value))
-        std::printf("%.2f\n", double(value));
+        std::printf("%.*f\n", reg == 0xED8C ? 3 : 2, double(value));
       else
         std::printf("unknown or unavailable (%zu bytes)\n", n);
     });

@@ -37,7 +37,7 @@ LIVE = {
     "pv_voltage": (0xEDBB, VOLTAGE | LIVE_CLASS),
     "pv_power": (0xEDBC, POWER | LIVE_CLASS | {"icon": "mdi:solar-power"}),
     "battery_voltage": (0xED8D, VOLTAGE | LIVE_CLASS),
-    "battery_current": (0xED8F, CURRENT | LIVE_CLASS),
+    "battery_current": (0xED8F, meta(3, "A", "current", **LIVE_CLASS)),
     "load_voltage": (0xEDA9, VOLTAGE | LIVE_CLASS),
     "load_current": (0xEDAD, CURRENT | LIVE_CLASS),
     "load_state": (0xEDA8, code("mdi:power-socket")),

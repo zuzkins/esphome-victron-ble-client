@@ -87,6 +87,8 @@ inline float measurement(uint16_t reg, const uint8_t *data, size_t size) {
   switch (reg) {
     case 0xED8D:
       return size == 2 && raw != 0x7FFF ? int16_t(raw) * 0.01f : NAN;
+    case 0xED8C:
+      return size == 4 && raw != 0x7FFFFFFF ? float(int32_t(raw)) * 0.001f : NAN;
     case 0xED8F:
       return size == 2 && raw != 0x7FFF ? int16_t(raw) * 0.1f : NAN;
     case 0xEDBB:
