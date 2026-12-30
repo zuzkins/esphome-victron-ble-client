@@ -54,6 +54,12 @@ static void live() {
   assert(std::isnan(pv_current(10, NAN)));
   assert(std::isnan(pv_current(10, 0)));
   const uint8_t missing[] = {0xFF, 0xFF, 0xFF, 0xFF};
+  near(measurement(0xED8C, missing, 4), -0.001f);
+  const uint8_t high_res[] = {0xD2, 0x04, 0, 0};
+  near(measurement(0xED8C, high_res, 4), 1.234f);
+  const uint8_t unavailable[] = {0xFF, 0xFF, 0xFF, 0x7F};
+  assert(std::isnan(measurement(0xED8C, unavailable, 4)));
+  assert(std::isnan(measurement(0xED8C, high_res, 2)));
   assert(std::isnan(measurement(0xEDBC, missing, 4)));
   assert(std::isnan(measurement(0xEDBC, missing, 2)));
   assert(std::isnan(measurement(0x1234, missing, 2)));

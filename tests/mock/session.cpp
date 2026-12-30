@@ -1,7 +1,97 @@
 #include "../../components/victron_mppt_ble/victron_mppt_ble.cpp"
 using namespace esphome;
 using namespace esphome::victron_mppt_ble;
+static void battery_fallback(bool expose_current) {
+  VictronMPPT solar;
+  sensor::Sensor current, power;
+  if (expose_current) solar.add_sensor(0xED8F, 0, &current);
+  solar.set_battery_power(&power);
+  solar.setup();
+  esp_ble_gattc_cb_param_t p{};
+  esp_ble_gap_cb_param_t auth{};
+  auto event = [&](int e) { solar.gattc_event_handler(e, 1, &p); };
+  auto connect = [&]() {
+    event(ESP_GATTC_SEARCH_CMPL_EVT);
+    solar.gap_event_handler(ESP_GAP_BLE_AUTH_CMPL_EVT, &auth);
+    for (unsigned h : {56, 67, 78}) {
+      p.write.handle = h;
+      event(ESP_GATTC_WRITE_DESCR_EVT);
+    }
+  };
+  auto tick = [&]() {
+    solar.tick();
+    if (pending_handle) {
+      p.write.handle = pending_handle;
+      pending_handle = 0;
+      event(ESP_GATTC_WRITE_CHAR_EVT);
+    }
+  };
+  auto receive = [&](auto &packet) {
+    p.notify = {66, 0, packet, sizeof(packet)};
+    event(ESP_GATTC_NOTIFY_EVT);
+  };
+  auto expect = [&](float amps) {
+    if (expose_current) assert(std::fabs(current.state - amps) < 0.00001f);
+    assert(std::fabs(power.state - 18.5f * amps) < 0.0001f);
+  };
+
+  uint8_t voltage[] = {8, 3, 0x19, 0xED, 0x8D, 0x42, 0x3A, 7};
+  uint8_t coarse[] = {8, 3, 0x19, 0xED, 0x8F, 0x42, 1, 0};
+  uint8_t fine[] = {8, 3, 0x19, 0xED, 0x8C, 0x44, 0xE2, 0xFF, 0xFF, 0xFF};
+  uint8_t fine_missing[] = {8, 3, 0x19, 0xED, 0x8C, 0x44, 0xFF, 0xFF, 0xFF, 0x7F};
+  uint8_t fine_short[] = {8, 3, 0x19, 0xED, 0x8C, 0x42, 0, 0};
+  uint8_t paired[] = {8, 3, 0x19, 0xED, 0x8F, 0x42, 0, 0, 8, 3, 0x19, 0xED, 0x8C, 0x44, 40, 0, 0, 0};
+  clock_ms = UINT32_MAX - 1000;
+  connect();
+  receive(voltage);
+  receive(coarse);
+  tick();
+  expect(0.1f);
+  receive(paired);
+  tick();
+  expect(0.04f);
+  receive(fine);
+  tick();
+  expect(-0.03f);
+  clock_ms += 20000;
+  receive(voltage);
+  receive(coarse);
+  receive(fine_short);
+  tick();
+  expect(-0.03f);
+  clock_ms += 10000;
+  tick();
+  expect(-0.03f);
+  clock_ms++;
+  tick();
+  expect(0.1f);  // ED8C expired without a new notification.
+  receive(fine);
+  tick();
+  expect(-0.03f);
+  receive(fine_missing);
+  tick();
+  expect(0.1f);
+  clock_ms += 20000;
+  tick();
+  assert(std::isnan(current.state) && std::isnan(power.state));
+  receive(fine);
+  tick();
+  assert(std::isnan(power.state));  // Voltage has expired.
+  if (expose_current) assert(std::fabs(current.state + 0.03f) < 0.00001f);
+  event(ESP_GATTC_DISCONNECT_EVT);
+  assert(std::isnan(current.state) && std::isnan(power.state));
+  connect();
+  receive(voltage);
+  receive(coarse);
+  tick();
+  expect(0.1f);
+  event(ESP_GATTC_DISCONNECT_EVT);
+  clock_ms = 0;
+}
+
 int main() {
+  battery_fallback(true);
+  battery_fallback(false);
   VictronMPPT solar;
   sensor::Sensor power, voltage, current;
   sensor::Sensor peak;
